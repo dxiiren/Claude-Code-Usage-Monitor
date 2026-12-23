@@ -30,6 +30,21 @@ jobs:
       - name: Unit tests
         run: cargo test --locked -- --skip detaching_a_child_never_exposes_parent_relative_coordinates_as_a_popup --skip docking_rebinds_layered_surface_only_when_parent_changes
 
+  # Manual runs also build the widget, for a PC without the memory to compile it.
+  widget:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - name: Build
+        run: cargo build --release --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: widget
+          path: target/release/claude-code-usage-monitor.exe
+          if-no-files-found: error
+
   web:
     runs-on: windows-latest
     defaults:

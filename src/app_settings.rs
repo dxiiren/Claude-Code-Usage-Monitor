@@ -106,6 +106,9 @@ pub struct SettingsFile {
     /// Bearer token for `remote_server_url`. Never logged.
     #[serde(default, skip_serializing_if = "crate::remote::SecretToken::is_empty")]
     pub remote_server_token: crate::remote::SecretToken,
+    /// Remote mode answers for Claude only; Codex keeps this PC's own accounts.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub remote_keep_local_codex: bool,
     /// Which accounts and which usage rows (5h / 7d) the widget shows.
     #[serde(default, skip_serializing_if = "crate::widget_filter::WidgetFilter::is_default")]
     pub widget: crate::widget_filter::WidgetFilter,
@@ -220,6 +223,7 @@ impl Default for SettingsFile {
             surface_offsets: Default::default(),
             remote_server_url: String::new(),
             remote_server_token: Default::default(),
+            remote_keep_local_codex: false,
             widget: Default::default(),
             agent_hub_command: String::new(),
         }

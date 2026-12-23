@@ -72,6 +72,8 @@ impl std::fmt::Debug for SecretToken {
 pub struct RemoteConfig {
     url: String,
     token: SecretToken,
+    /// `remote_keep_local_codex`: ignore whatever the server says about Codex.
+    keep_local_codex: bool,
 }
 
 impl std::fmt::Debug for RemoteConfig {
@@ -89,6 +91,7 @@ impl RemoteConfig {
         (!url.is_empty() && !settings.remote_server_token.is_empty()).then(|| Self {
             url: url.to_string(),
             token: settings.remote_server_token.clone(),
+            keep_local_codex: settings.remote_keep_local_codex,
         })
     }
 
@@ -217,6 +220,13 @@ impl RemoteAccount {
 }
 
 impl Payload {
+    /// Make the payload speak about Claude only, so Codex stays local.
+    fn drop_codex(&mut self) {
+        self.schema = self.schema.min(CODEX_SCHEMA - 1);
+        self.accounts
+            .retain(|account| account.provider_id() != Some(ProviderId::Codex));
+    }
+
     /// Whether the server's list is authoritative for Codex: it declares a
     /// provider-aware schema, or it lists a Codex account. Otherwise Codex
     /// keeps its local (`accounts.db` / `settings.json`) accounts.
@@ -602,7 +612,11 @@ fn agent() -> ureq::Agent {
 
 pub fn fetch(config: &RemoteConfig) -> Result<Payload, FetchError> {
     let endpoint = config.endpoint().map_err(FetchError::InsecureUrl)?;
-    fetch_endpoint(&agent(), &endpoint, config.token.expose())
+    let mut payload = fetch_endpoint(&agent(), &endpoint, config.token.expose())?;
+    if config.keep_local_codex {
+        payload.drop_codex();
+    }
+    Ok(payload)
 }
 
 fn fetch_endpoint(agent: &ureq::Agent, endpoint: &str, token: &str) -> Result<Payload, FetchError> {
@@ -1078,6 +1092,7 @@ mod tests {
         RemoteConfig {
             url: url.into(),
             token: SecretToken::new("secret-token-value"),
+            keep_local_codex: false,
         }
     }
 
@@ -1664,6 +1679,21 @@ mod tests {
         assert!(remote_usages(&config, &resolved, claude_only, &Ok(payload))
             .iter()
             .all(|a| a.provider == ProviderId::Claude));
+    }
+
+    #[test]
+    fn dropping_codex_leaves_it_local_whatever_the_server_says() {
+        for body in [
+            WITH_CODEX,
+            r#"{"schema":2,"revision":1,"accounts":[{"id":"ba","provider":"claude","status":"ok"}]}"#,
+        ] {
+            let mut payload = parse_payload(body).unwrap();
+            assert!(payload.owns_codex());
+            payload.drop_codex();
+            assert!(!payload.owns_codex());
+            assert_eq!(RemoteProfiles::from_payload(&payload).codex, None);
+            assert!(payload.accounts.iter().any(|a| a.id == "ba"));
+        }
     }
 
     #[test]

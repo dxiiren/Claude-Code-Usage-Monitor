@@ -340,6 +340,7 @@ just remote https://claude.example.com <token>
 ```
 
 The widget now reads the server's accounts (`GET /api/v1/widget`) instead of this PC's.
+Add `"remote_keep_local_codex": true` to `settings.json` to keep Codex on this PC's own accounts.
 `just remote-off` switches back; **Revoke** on the server stops a token at once. Without a clone,
 put `remote_server_url` and `remote_server_token` in
 `%APPDATA%\ClaudeCodeUsageMonitor\settings.json` instead.
